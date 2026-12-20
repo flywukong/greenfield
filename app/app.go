@@ -374,15 +374,19 @@ func New(
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
-	app.OracleKeeper = oraclekeeper.NewKeeper(
-		appCodec,
-		keys[crosschaintypes.StoreKey],
-		authtypes.FeeCollectorName,
-		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
-		app.CrossChainKeeper,
-		app.BankKeeper,
-		app.StakingKeeper,
-	)
+	newOracleKeeper := func(key storetypes.StoreKey) oraclekeeper.Keeper {
+		return oraclekeeper.NewKeeper(
+			appCodec,
+			key,
+			authtypes.FeeCollectorName,
+			authtypes.NewModuleAddress(govtypes.ModuleName).String(),
+			app.CrossChainKeeper,
+			app.BankKeeper,
+			app.StakingKeeper,
+		)
+	}
+	app.OracleKeeper = newOracleKeeper(keys[oracletypes.StoreKey])
+	legacyOracle := newOracleKeeper(keys[crosschaintypes.StoreKey])
 
 	app.FeeGrantKeeper = feegrantkeeper.NewKeeper(
 		appCodec,
@@ -537,7 +541,11 @@ func New(
 		staking.NewAppModule(appCodec, app.StakingKeeper, app.AccountKeeper, app.BankKeeper, nil),
 		upgrade.NewAppModule(app.UpgradeKeeper),
 		crosschain.NewAppModule(app.CrossChainKeeper, app.BankKeeper, app.StakingKeeper),
-		oracle.NewAppModule(app.OracleKeeper),
+		oracleModule{
+			AppModule: oracle.NewAppModule(legacyOracle),
+			legacy:    legacyOracle,
+			current:   app.OracleKeeper,
+		},
 		consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper),
 		bridgeModule,
 		gashubModule,

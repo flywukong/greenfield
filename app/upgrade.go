@@ -43,6 +43,7 @@ func (app *App) RegisterUpgradeHandlers(chainID string, serverCfg *serverconfig.
 	app.registerTaigaUpgradeHandler()
 	app.registerSteppeUpgradeHandler()
 	app.registerCerradoUpgradeHandler()
+	app.UpgradeKeeper.SetUpgradeHandler(oracleStoreUpgrade, app.migrateOracleStore)
 	return nil
 }
 
